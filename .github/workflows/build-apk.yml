@@ -33,56 +33,68 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract OrbitOS ZIP
+        shell: bash
         run: |
-          ZIP_FILE=$(find . -maxdepth 1 -iname "*.zip" -print -quit)
+          set -e
+
+          ZIP_FILE="$(find . -maxdepth 1 -iname "*.zip" -print -quit)"
+
           if [ -z "$ZIP_FILE" ]; then
             echo "ZIP archive not found!"
             exit 1
           fi
-          mkdir source
+
+          mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
-      - name: Fix Java and Kotlin versions
+      - name: Create JVM compatibility fix
+        shell: bash
         run: |
-          APP_GRADLE=$(find source -path "*/app/build.gradle.kts" -print -quit)
+          cat > orbitos-fix.init.gradle <<'EOF'
+          allprojects {
+              afterEvaluate {
+                  tasks.matching {
+                      it.name == 'compileDebugJavaWithJavac'
+                  }.configureEach {
+                      sourceCompatibility = '17'
+                      targetCompatibility = '17'
+                  }
 
-          if [ -z "$APP_GRADLE" ]; then
-            echo "app/build.gradle.kts not found!"
-            rce -name "*.gradle.kts"
-            exit 
-          fi
-
-          cat >> "$APP_GRADLE" <<'EOF'
-
-          tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
-              sourceCompatibility = "17"
-              targetCompatibility = "17"
-          }
-
-          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-              kotlinOptions {
-                  jvmTarget = "17"
+                  tasks.matching {
+                      it.name == 'compileDebugKotlin'
+                  }.configureEach {
+                      kotlinOptions {
+                          jvmTarget = '17'
+                      }
+                  }
               }
           }
           EOF
 
-          echo "Java and Kotlin targets set to 17"
-
       - name: Build OrbitOS
-        run: 
-          SETTINGS=$(find source -name settings.gradle.kts -print -quit)
+        shell: bash
+        run: |
+          set -e
+
+          SETTINGS="$(find source -name settings.gradle.kts -print -quit)"
+
           if [ -z "$SETTINGS" ]; then
             echo "settings.gradle.kts not found!"
             exit 1
           fi
-          cd "$(dirname "$SETTINGS")"
-          gradle --no-daemon assembleDebug
+
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+
+          cd "$PROJECT_DIR"
+
+          gradle --no-daemon \
+            --init-script "$GITHUB_WORKSPACE/orbitos-fix.init.gradle" \
+            assembleDebug
 
       - name: Upload OrbitOS APK
         uses: actions/upload-artifact@v4
         with:
           name: OrbitOS-APK
           path: source/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error    
-
- 
+          if-no-files-found: error
+          
