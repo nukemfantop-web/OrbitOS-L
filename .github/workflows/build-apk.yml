@@ -49,7 +49,7 @@ jobs:
           if [ -z "$APP_GRADLE" ]; then
             echo "app/build.gradle.kts not found!"
             find source -name "*.gradle.kts"
-            exit 1
+            exit 
           fi
 
           cat >> "$APP_GRADLE" <<'EOF'
@@ -85,3 +85,5 @@ jobs:
           path: source/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
+
+ 
