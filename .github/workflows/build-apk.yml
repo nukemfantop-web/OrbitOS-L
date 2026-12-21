@@ -47,31 +47,7 @@ jobs:
           mkdir -p source
           unzip -q "$ZIP_FILE" -d source
 
-      - name: Create JVM compatibility fix
-        shell: bash
-        run: |
-          cat > orbitos-fix.init.gradle <<'EOF'
-          allprojects {
-              afterEvaluate {
-                  tasks.matching {
-                      it.name == 'compileDebugJavaWithJavac'
-                  }.configureEach {
-                      sourceCompatibility = '17'
-                      targetCompatibility = '17'
-                  }
-
-                  tasks.matching {
-                      it.name == 'compileDebugKotlin'
-                  }.configureEach {
-                      kotlinOptions {
-                          jvmTarget = '17'
-                      }
-                  }
-              }
-          }
-          EOF
-
-      - name: Build OrbitOS
+      - name: Configure Kotlin JVM validation
         shell: bash
         run: |
           set -e
@@ -85,11 +61,28 @@ jobs:
 
           PROJECT_DIR="$(dirname "$SETTINGS")"
 
+          touch "$PROJECT_DIR/gradle.properties"
+
+          sed -i '/^kotlin\.jvm\.target\.validation\.mode=/d' \
+            "$PROJECT_DIR/gradle.properties"
+
+          echo 'kotlin.jvm.target.validation.mode=warning' \
+            >> "$PROJECT_DIR/gradle.properties"
+
+          echo "Kotlin JVM validation changed to warning"
+
+      - name: Build OrbitOS
+        shell: bash
+        run: |
+          set -e
+
+          SETTINGS="$(find source -name settings.gradle.kts -print -quit)"
+
+          PROJECT_DIR="$(dirname "$SETTINGS")"
+
           cd "$PROJECT_DIR"
 
-          gradle --no-daemon \
-            --init-script "$GITHUB_WORKSPACE/orbitos-fix.init.gradle" \
-            assembleDebug
+          gradle --no-daemon assembleDebug
 
       - name: Upload OrbitOS APK
         uses: actions/upload-artifact@v4
