@@ -48,7 +48,7 @@ jobs:
 
           if [ -z "$APP_GRADLE" ]; then
             echo "app/build.gradle.kts not found!"
-            find source -name "*.gradle.kts"
+            rce -name "*.gradle.kts"
             exit 
           fi
 
@@ -83,7 +83,4 @@ jobs:
         with:
           name: OrbitOS-APK
           path: source/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          
-
- 
+          if-no-files-found: error    
